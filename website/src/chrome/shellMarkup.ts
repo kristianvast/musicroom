@@ -34,66 +34,66 @@ export function renderCrtShellMarkup(sourceLabel: string): string {
         <div class="crt-webgl-host" data-webgl-host aria-hidden="true"></div>
 
         <div class="crt-bent" data-crt-bent>
-          <header class="crt-head" aria-label="Broadcast navigation">
-            <div class="hud-left">
-              <span class="rv"><span class="rv-i" style="transition-delay:90ms"><a class="hud-link" data-route="home" href="#/">
-                ${iconHomeBars()}<span>HOME</span>
-              </a></span></span>
-              <span class="rv"><span class="rv-i" style="transition-delay:130ms"><span class="hud-counter tabular" data-counter aria-label="Session tape counter">00:00:00</span></span></span>
-            </div>
-
-            <a class="hud-brand" data-route="home" href="#/" aria-label="The Music Room home">
-              <span class="hud-brand-top">
-                ${iconSpectrum()}
-                <span class="hud-wordmark">The Music Room.</span>
-              </span>
-              <span class="hud-brand-rule" aria-hidden="true"></span>
-              <span class="hud-brand-meta">
-                <span class="rv"><span class="rv-i" style="transition-delay:60ms">RELEASE</span></span>
-                <span class="rv"><span class="rv-i tabular" style="transition-delay:60ms">2026</span></span>
-              </span>
-            </a>
-
-            <nav class="hud-nav" aria-label="Primary channels">
-              ${navMarkup}
-            </nav>
-
-            <button type="button" class="hud-menu-toggle" data-menu-toggle aria-expanded="false" aria-controls="mobile-drawer">
-              MENU
-            </button>
-          </header>
-
           <main class="crt-stage" id="crt-stage" tabindex="-1"></main>
+        </div>
 
-          <footer class="crt-foot" aria-label="Broadcast status bar">
-            <div class="foot-left">
-              <span class="rv"><span class="rv-i" style="transition-delay:110ms"><span class="foot-clock tabular" data-clock>${formatLocalClock(new Date())}</span></span></span>
-              <span class="rv"><span class="rv-i" style="transition-delay:150ms"><button
-                type="button"
-                class="bw-switch hud-btn"
-                role="switch"
-                aria-checked="false"
-                data-bw-toggle
-              >
-                <span>B&amp;W</span>
-                <span class="bw-state" data-bw-label>[OFF]</span>
-              </button></span></span>
-            </div>
-            <span class="rv"><span class="rv-i" style="transition-delay:180ms"><span class="foot-center">AGPL-3.0 · LOCAL-FIRST RECORDS</span></span></span>
-            <div class="foot-right">
-              <span class="rv"><span class="rv-i" style="transition-delay:210ms"><span class="foot-source">SOURCE: <strong>${sourceLabel}</strong></span></span></span>
-              <span class="rv"><span class="rv-i" style="transition-delay:240ms"><a
-                class="hud-link"
-                href="https://github.com/Dbreen101/musicroom"
-                target="_blank"
-                rel="noopener noreferrer"
-              >GITHUB</a></span></span>
-            </div>
-          </footer>
-
-          <div class="mobile-drawer" id="mobile-drawer" aria-hidden="true">
-            ${mobileNavMarkup}
+        <header class="crt-head" aria-label="Broadcast navigation">
+          <div class="hud-left">
+            <span class="rv"><span class="rv-i" style="transition-delay:90ms"><a class="hud-link" data-route="home" href="#/">
+              ${iconHomeBars()}<span>HOME</span>
+            </a></span></span>
+            <span class="rv"><span class="rv-i" style="transition-delay:130ms"><span class="hud-counter tabular" data-counter aria-label="Session tape counter">00:00:00</span></span></span>
           </div>
+
+          <a class="hud-brand" data-route="home" href="#/" aria-label="The Music Room home">
+            <span class="hud-brand-top">
+              ${iconSpectrum()}
+              <span class="hud-wordmark">The Music Room.</span>
+            </span>
+            <span class="hud-brand-rule" aria-hidden="true"></span>
+            <span class="hud-brand-meta">
+              <span class="rv"><span class="rv-i" style="transition-delay:60ms">RELEASE</span></span>
+              <span class="rv"><span class="rv-i tabular" style="transition-delay:60ms">2026</span></span>
+            </span>
+          </a>
+
+          <nav class="hud-nav" aria-label="Primary channels">
+            ${navMarkup}
+          </nav>
+
+          <button type="button" class="hud-menu-toggle" data-menu-toggle aria-expanded="false" aria-controls="mobile-drawer">
+            MENU
+          </button>
+        </header>
+
+        <footer class="crt-foot" aria-label="Broadcast status bar">
+          <div class="foot-left">
+            <span class="rv"><span class="rv-i" style="transition-delay:110ms"><span class="foot-clock tabular" data-clock>${formatLocalClock(new Date())}</span></span></span>
+            <span class="rv"><span class="rv-i" style="transition-delay:150ms"><button
+              type="button"
+              class="bw-switch hud-btn"
+              role="switch"
+              aria-checked="false"
+              data-bw-toggle
+            >
+              <span>B&amp;W</span>
+              <span class="bw-state" data-bw-label>[OFF]</span>
+            </button></span></span>
+          </div>
+          <span class="rv"><span class="rv-i" style="transition-delay:180ms"><span class="foot-center">AGPL-3.0 · LOCAL-FIRST RECORDS</span></span></span>
+          <div class="foot-right">
+            <span class="rv"><span class="rv-i" style="transition-delay:210ms"><span class="foot-source">SOURCE: <strong>${sourceLabel}</strong></span></span></span>
+            <span class="rv"><span class="rv-i" style="transition-delay:240ms"><a
+              class="hud-link"
+              href="https://github.com/Dbreen101/musicroom"
+              target="_blank"
+              rel="noopener noreferrer"
+            >GITHUB</a></span></span>
+          </div>
+        </footer>
+
+        <div class="mobile-drawer" id="mobile-drawer" aria-hidden="true">
+          ${mobileNavMarkup}
         </div>
 
         <canvas class="crt-scanlines-canvas" data-scanlines aria-hidden="true"></canvas>

@@ -107,11 +107,31 @@ export function attachCrtDomBend(target: HTMLElement): () => void {
     target.style.filter = `url(#${filterId})`;
   };
 
+  let forwarding = false;
+  const onBentClick = (ev: MouseEvent): void => {
+    if (forwarding || !ev.isTrusted || !target.style.filter) return;
+    const rawTarget = ev.target instanceof Element ? ev.target.closest("button, a") : null;
+    if (rawTarget) return;
+    const rect = target.getBoundingClientRect();
+    const unbent = unbendPoint(ev.clientX, ev.clientY, rect);
+    const hit = document.elementFromPoint(unbent.x, unbent.y);
+    const interactive = hit?.closest<HTMLElement>("button, a");
+    if (interactive && target.contains(interactive)) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      forwarding = true;
+      interactive.click();
+      forwarding = false;
+    }
+  };
+
+  target.addEventListener("click", onBentClick, true);
   update();
   const ro = new ResizeObserver(update);
   ro.observe(target);
 
   return () => {
+    target.removeEventListener("click", onBentClick, true);
     ro.disconnect();
     target.style.filter = "";
     filter.remove();

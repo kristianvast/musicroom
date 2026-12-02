@@ -63,10 +63,10 @@
   --selection-bg: rgba(232, 85, 74, 0.34);
 
   --u: min(calc(100vw / 1440), calc(100vh / 900));
-  --pad-x: clamp(16px, 3vw, 44px);
-  --pad-y: clamp(14px, 2.8vh, 34px);
-  --hud-top: clamp(78px, 11vh, 108px);
-  --hud-bottom: clamp(58px, 8.5vh, 80px);
+  --pad-x: clamp(22px, 4vw, 56px);
+  --pad-y: clamp(18px, 3.4vh, 40px);
+  --hud-top: clamp(82px, 11.5vh, 112px);
+  --hud-bottom: clamp(62px, 9vh, 84px);
 
   --type-hud: clamp(12px, 0.9vw, 13.5px);
   --type-body: clamp(14px, 0.98vw, 15.5px);
