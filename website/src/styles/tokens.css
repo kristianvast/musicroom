@@ -1,0 +1,158 @@
+@font-face {
+  font-family: "Instrument Serif";
+  src: url("/fonts/instrumentserif.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url("/fonts/IBMPlexMono-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url("/fonts/IBMPlexMono-Medium.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url("/fonts/IBMPlexMono-SemiBold.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url("/fonts/IBMPlexMono-Italic.woff2") format("woff2");
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+
+:root {
+  --font-display: "Instrument Serif", Georgia, "Times New Roman", serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --bg: #111111;
+  --bg-deep: #070707;
+  --surface: #181715;
+  --surface-2: #22201d;
+  --ink: #ece9e1;
+  --ink-muted: #b8b3a8;
+  --ink-soft: #969084;
+  --paper: #f2efe8;
+  --paper-ink: #161513;
+  --rule: rgba(236, 233, 225, 0.22);
+  --rule-strong: rgba(236, 233, 225, 0.44);
+  --red: #e8554a;
+  --red-bright: #ff3131;
+  --ochre: #d4a656;
+  --cobalt: #5c84c4;
+  --moss: #6ca684;
+
+  --focus: #ece9e1;
+  --selection-bg: rgba(232, 85, 74, 0.34);
+
+  --u: min(calc(100vw / 1440), calc(100vh / 900));
+  --pad-x: clamp(16px, 3vw, 44px);
+  --pad-y: clamp(14px, 2.8vh, 34px);
+  --hud-top: clamp(78px, 11vh, 108px);
+  --hud-bottom: clamp(58px, 8.5vh, 80px);
+
+  --type-hud: clamp(12px, 0.9vw, 13.5px);
+  --type-body: clamp(14px, 0.98vw, 15.5px);
+  --type-h3: clamp(17px, 1.2vw, 19px);
+  --type-h2: clamp(24px, 2.15vw, 34px);
+  --type-display: clamp(34px, 3.8vw, 58px);
+
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --channel-ms: 420ms;
+  --channel-snow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.88' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1.45 -0.5'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");
+  --channel-bands: repeating-linear-gradient(
+    to bottom,
+    #000 0 14px,
+    transparent 14px 19px,
+    #000 19px 47px,
+    transparent 47px 49px,
+    #000 49px 83px,
+    transparent 83px 90px
+  );
+  --grain-svg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.78' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23g)' opacity='0.55'/%3E%3C/svg%3E");
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  background: var(--bg-deep);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: var(--type-body);
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+  color-scheme: dark;
+}
+
+::selection {
+  background: var(--selection-bg);
+  color: var(--ink);
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+
+h1[tabindex="-1"]:focus,
+main[tabindex="-1"]:focus {
+  outline: none;
+}
+
+a {
+  color: inherit;
+  text-underline-offset: 0.2em;
+  text-decoration-thickness: 1px;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
