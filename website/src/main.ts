@@ -53,6 +53,7 @@ function bootstrap(): void {
         case "home":
           activeView = mountHomeView(
             shell.stage,
+            shell.webglHost,
             lastCarouselIndex,
             (idx) => {
               lastCarouselIndex = idx;

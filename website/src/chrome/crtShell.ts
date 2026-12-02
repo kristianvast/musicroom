@@ -1,10 +1,13 @@
 import { detectSourceLabel, formatLocalClock, formatTapeCounter } from "../core/osDetect";
 import type { Route } from "../core/router";
+import { attachCrtDomBend, mountCurvedScanlines } from "./crtOptics";
 import { createCursorCaption, type CursorCaptionController } from "./cursorCaption";
 import { renderCrtShellMarkup } from "./shellMarkup";
+import { mountTvGlassBezel } from "./tvGlassBezel";
 
 export type CrtShellController = {
   readonly stage: HTMLElement;
+  readonly webglHost: HTMLElement;
   readonly cursor: CursorCaptionController;
   readonly setActiveRoute: (route: Route) => void;
   readonly triggerChannelSwitch: (onSwap: () => void) => void;
@@ -21,7 +24,11 @@ export function mountCrtShell(
   root.innerHTML = renderCrtShellMarkup(sourceLabel);
 
   const tube = root.querySelector<HTMLElement>("[data-crt-tube]");
+  const bent = root.querySelector<HTMLElement>("[data-crt-bent]");
+  const webglHost = root.querySelector<HTMLElement>("[data-webgl-host]");
   const stage = root.querySelector<HTMLElement>("#crt-stage");
+  const scanCanvas = root.querySelector<HTMLCanvasElement>("[data-scanlines]");
+  const glassCanvas = root.querySelector<HTMLCanvasElement>("[data-tv-glass]");
   const counterEl = root.querySelector<HTMLElement>("[data-counter]");
   const clockEl = root.querySelector<HTMLElement>("[data-clock]");
   const bwBtn = root.querySelector<HTMLButtonElement>("[data-bw-toggle]");
@@ -34,10 +41,13 @@ export function mountCrtShell(
   const menuBtn = root.querySelector<HTMLButtonElement>("[data-menu-toggle]");
   const drawer = root.querySelector<HTMLElement>("#mobile-drawer");
 
-  if (!stage || !tube) {
+  if (!stage || !tube || !bent || !webglHost) {
     throw new Error("CRT stage mount failed");
   }
 
+  const disposeBend = attachCrtDomBend(bent);
+  const disposeScanlines = scanCanvas ? mountCurvedScanlines(scanCanvas) : () => undefined;
+  const disposeGlass = glassCanvas ? mountTvGlassBezel(glassCanvas) : () => undefined;
   const cursor = createCursorCaption(tube);
 
   const revealHud = (): void => {
@@ -48,12 +58,8 @@ export function mountCrtShell(
 
   const startedAt = Date.now();
   const clockInterval = window.setInterval(() => {
-    if (counterEl) {
-      counterEl.textContent = formatTapeCounter(Math.floor((Date.now() - startedAt) / 1000));
-    }
-    if (clockEl) {
-      clockEl.textContent = formatLocalClock(new Date());
-    }
+    if (counterEl) counterEl.textContent = formatTapeCounter(Math.floor((Date.now() - startedAt) / 1000));
+    if (clockEl) clockEl.textContent = formatLocalClock(new Date());
   }, 1000);
 
   let bwOn = false;
@@ -61,9 +67,7 @@ export function mountCrtShell(
     bwOn = !bwOn;
     document.documentElement.dataset["bw"] = bwOn ? "on" : "off";
     bwBtn?.setAttribute("aria-checked", bwOn ? "true" : "false");
-    if (bwLabel) {
-      bwLabel.textContent = bwOn ? "[ON]" : "[OFF]";
-    }
+    if (bwLabel) bwLabel.textContent = bwOn ? "[ON]" : "[OFF]";
   };
   bwBtn?.addEventListener("click", onBwClick);
 
@@ -73,9 +77,7 @@ export function mountCrtShell(
     drawer?.classList.toggle("is-open", open);
     drawer?.setAttribute("aria-hidden", open ? "false" : "true");
     menuBtn?.setAttribute("aria-expanded", open ? "true" : "false");
-    if (menuBtn) {
-      menuBtn.textContent = open ? "CLOSE" : "MENU";
-    }
+    if (menuBtn) menuBtn.textContent = open ? "CLOSE" : "MENU";
   };
 
   const onMenuClick = (): void => setMenuOpen(!menuOpen);
@@ -147,14 +149,12 @@ export function mountCrtShell(
     const lockStage = route.kind === "home" || route.kind === "watch";
     stage.classList.toggle("is-locked", lockStage);
     stage.classList.toggle("is-filmstrip", route.kind === "work");
+    webglHost.classList.toggle("is-active", route.kind === "home");
     cursor.clear();
     for (const link of root.querySelectorAll<HTMLAnchorElement>("a[data-route]")) {
       if (link.classList.contains("hud-brand")) continue;
-      if (link.dataset["route"] === activeKey) {
-        link.setAttribute("aria-current", "page");
-      } else {
-        link.removeAttribute("aria-current");
-      }
+      if (link.dataset["route"] === activeKey) link.setAttribute("aria-current", "page");
+      else link.removeAttribute("aria-current");
     }
   };
 
@@ -185,11 +185,15 @@ export function mountCrtShell(
 
   return {
     stage,
+    webglHost,
     cursor,
     setActiveRoute,
     triggerChannelSwitch,
     closeMobileMenu: () => setMenuOpen(false),
     dispose: () => {
+      disposeBend();
+      disposeScanlines();
+      disposeGlass();
       cursor.dispose();
       window.clearInterval(clockInterval);
       window.cancelAnimationFrame(bootFrame);

@@ -1,45 +1,61 @@
 .crt-shell {
   position: fixed;
   inset: 0;
-  background: #050505;
-  display: grid;
-  place-items: stretch;
-  padding: clamp(6px, 1.15vw, 18px);
+  background: #030303;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2vh 2vw;
   overflow: hidden;
+  transition: filter 90ms ease;
+}
+
+html[data-bw="on"] .crt-shell {
+  filter: grayscale(1) contrast(1.08);
 }
 
 .crt-tube {
   position: relative;
-  width: 100%;
-  height: 100%;
-  background: radial-gradient(ellipse 84% 78% at 50% 48%, #1d1c1a 0%, #111111 60%, #070706 100%);
-  border-radius: clamp(18px, 2.5vw, 34px);
-  border: 1px solid rgba(236, 233, 225, 0.16);
+  width: min(96vw, calc(96vh * 1.547));
+  height: min(96vh, calc(96vw / 1.547));
+  background: radial-gradient(ellipse 80% 76% at 50% 48%, #1e1d1b 0%, #111111 58%, #070706 100%);
   overflow: hidden;
-  box-shadow:
-    inset 0 0 115px rgba(0, 0, 0, 0.88),
-    inset 0 2px 0 rgba(236, 233, 225, 0.12),
-    0 0 0 1px rgba(0, 0, 0, 0.9);
-  transition: filter 90ms ease;
+  container-type: size;
 }
 
-html[data-bw="on"] .crt-tube {
-  filter: grayscale(1) contrast(1.08);
-}
-
-.crt-scanlines {
+.crt-webgl-host {
   position: absolute;
   inset: 0;
+  z-index: 12;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 220ms ease;
+}
+
+.crt-webgl-host.is-active {
+  opacity: 1;
+}
+
+.arc-three-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.crt-bent {
+  position: absolute;
+  inset: 0;
+  z-index: 18;
+  will-change: filter;
+}
+
+.crt-scanlines-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   z-index: 30;
   pointer-events: none;
-  background: repeating-linear-gradient(
-    to bottom,
-    rgba(0, 0, 0, 0) 0px,
-    rgba(0, 0, 0, 0) 2px,
-    rgba(0, 0, 0, 0.25) 2px,
-    rgba(0, 0, 0, 0.25) 4px
-  );
-  opacity: 0.44;
   animation: crt-flicker 0.14s steps(2, end) infinite;
 }
 
@@ -60,21 +76,13 @@ html[data-bw="on"] .crt-tube {
   animation: crt-roll 8s linear infinite;
 }
 
-.crt-glass {
+.tv-glass-canvas {
   position: absolute;
   inset: 0;
-  z-index: 34;
+  width: 100%;
+  height: 100%;
+  z-index: 36;
   pointer-events: none;
-  border-radius: inherit;
-  background:
-    radial-gradient(ellipse 88% 84% at 50% 50%, transparent 56%, rgba(0, 0, 0, 0.72) 100%),
-    linear-gradient(110deg, transparent 54%, rgba(236, 233, 225, 0.045) 62%, rgba(236, 233, 225, 0.015) 68%, transparent 72%),
-    linear-gradient(110deg, transparent 74%, rgba(236, 233, 225, 0.032) 78%, transparent 82%),
-    linear-gradient(to bottom, rgba(236, 233, 225, 0.05) 0%, transparent 7%, transparent 93%, rgba(0, 0, 0, 0.45) 100%);
-  box-shadow:
-    inset 0 0 0 1px rgba(236, 233, 225, 0.1),
-    inset 0 22px 42px -24px rgba(236, 233, 225, 0.18),
-    inset 0 -24px 48px -18px rgba(0, 0, 0, 0.85);
 }
 
 .crt-grain {
@@ -242,12 +250,27 @@ html[data-bw="on"] .crt-tube {
   }
 }
 
+@media (max-width: 760px) {
+  .crt-shell {
+    padding: 8px 6px;
+  }
+
+  .crt-tube {
+    width: 100%;
+    height: 100%;
+  }
+
+  .cursor-caption {
+    display: none;
+  }
+}
+
 @keyframes crt-flicker {
   0% {
-    opacity: 0.42;
+    opacity: 0.92;
   }
   100% {
-    opacity: 0.46;
+    opacity: 1;
   }
 }
 
@@ -380,14 +403,8 @@ html[data-bw="on"] .crt-tube {
   }
 }
 
-@media (max-width: 760px) {
-  .cursor-caption {
-    display: none;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .crt-scanlines,
+  .crt-scanlines-canvas,
   .crt-roll,
   .crt-grain,
   .swap-i {

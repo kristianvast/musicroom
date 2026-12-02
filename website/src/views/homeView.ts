@@ -6,13 +6,13 @@ import {
   geometryForWidth,
   goToNearestIndex,
   nudgeCarousel,
-  projectSleeve,
   stepCarousel,
   type CarouselState,
 } from "../core/carouselMath";
 import { isRecordSlug, routeToHash, type Route } from "../core/router";
 import { CATALOG_RECORDS } from "../data/catalog";
 import { renderHomeMarkup } from "./homeMarkup";
+import { createHomeThreeStage } from "./homeThreeStage";
 
 export type ViewHandle = {
   readonly dispose: () => void;
@@ -25,6 +25,7 @@ function setSwapText(el: HTMLElement | null, text: string, delayMs: number): voi
 
 export function mountHomeView(
   container: HTMLElement,
+  webglHost: HTMLElement,
   initialIndex: number,
   onIndexChange: (index: number) => void,
   onNavigate: (route: Route) => void,
@@ -42,15 +43,16 @@ export function mountHomeView(
   let dragVelocity = 0;
   let hoverTiltX = 0;
   let hoverTiltY = 0;
+  let hoveredRecord = -1;
   let wheelLocked = false;
   let wheelTimer: number | null = null;
   let rafId = 0;
   let lastFrameT = performance.now();
 
   container.innerHTML = renderHomeMarkup();
+  const threeStage = createHomeThreeStage(webglHost, CATALOG_RECORDS);
 
   const viewport = container.querySelector<HTMLElement>("[data-arc-viewport]");
-  const sleeveEls = [...container.querySelectorAll<HTMLButtonElement>("[data-sleeve-idx]")];
   const titleEl = container.querySelector<HTMLElement>("[data-cap-title]");
   const summaryEl = container.querySelector<HTMLElement>("[data-cap-summary]");
   const discEl = container.querySelector<HTMLElement>("[data-cap-discipline]");
@@ -58,8 +60,7 @@ export function mountHomeView(
   const prevBtn = container.querySelector<HTMLButtonElement>("[data-prev]");
   const nextBtn = container.querySelector<HTMLButtonElement>("[data-next]");
   const openLink = container.querySelector<HTMLAnchorElement>("[data-open-link]");
-
-  const getGeometry = () => geometryForWidth(viewport?.clientWidth || window.innerWidth);
+  const srBtns = [...container.querySelectorAll<HTMLButtonElement>("[data-sr-idx]")];
 
   const syncCaption = (idx: number, animateSwap: boolean): void => {
     const rec = CATALOG_RECORDS[idx];
@@ -79,45 +80,23 @@ export function mountHomeView(
     }
   };
 
-  const renderPositions = (): void => {
-    const geo = getGeometry();
-    const reduce = reducedMotionQuery.matches;
-    for (let i = 0; i < sleeveEls.length; i += 1) {
-      const el = sleeveEls[i];
-      if (!el) continue;
-      const p = projectSleeve(i, state.offset, geo, state.count);
-      const tiltX = p.isActive && !reduce ? hoverTiltX * 6 : 0;
-      const tiltY = p.isActive && !reduce ? hoverTiltY * -5.5 : 0;
-      el.style.transform = `translate3d(${p.xPx.toFixed(1)}px, ${p.yPx.toFixed(1)}px, 0) rotateZ(${p.rotateDeg.toFixed(2)}deg) rotateY(${(p.rotateYDeg + tiltX).toFixed(2)}deg) rotateX(${tiltY.toFixed(2)}deg) scale(${p.scale.toFixed(3)})`;
-      el.style.opacity = p.opacity.toFixed(3);
-      el.style.zIndex = String(p.zIndex);
-      el.style.setProperty("--peek", p.discPeek.toFixed(3));
-      el.style.pointerEvents = p.visible ? "auto" : "none";
-      el.classList.toggle("is-active", p.isActive);
-      el.setAttribute("aria-pressed", p.isActive ? "true" : "false");
-    }
-  };
-
   const openCentered = (): void => {
     const rec = CATALOG_RECORDS[activeIndex];
     if (rec) onNavigate({ kind: "work", slug: rec.slug });
   };
 
   const onFrame = (now: number): void => {
-    const dt = (now - lastFrameT) / 1000;
+    const dt = Math.min(0.05, Math.max(0.001, (now - lastFrameT) / 1000));
     lastFrameT = now;
-    if (reducedMotionQuery.matches && !dragging) {
-      state = { ...state, offset: state.target, velocity: 0 };
-    } else {
-      state = stepCarousel(state, dt, dragging);
-    }
+    const reduce = reducedMotionQuery.matches;
+    state = reduce && !dragging ? { ...state, offset: state.target, velocity: 0 } : stepCarousel(state, dt, dragging);
     const nextActive = activeIndexFromOffset(state.offset, state.count);
     if (nextActive !== activeIndex) {
       activeIndex = nextActive;
       onIndexChange(activeIndex);
       syncCaption(activeIndex, true);
     }
-    renderPositions();
+    threeStage?.render(state.offset, hoverTiltX, hoverTiltY, dt, reduce);
     rafId = window.requestAnimationFrame(onFrame);
   };
 
@@ -139,11 +118,23 @@ export function mountHomeView(
     const rect = viewport.getBoundingClientRect();
     hoverTiltX = ((ev.clientX - rect.left) / Math.max(1, rect.width) - 0.5) * 2;
     hoverTiltY = ((ev.clientY - rect.top) / Math.max(1, rect.height) - 0.5) * 2;
-    if (!dragging || ev.pointerId !== pointerId) return;
+
+    if (!dragging) {
+      const hit = threeStage ? threeStage.hitTest(ev.clientX, ev.clientY) : -1;
+      hoveredRecord = hit;
+      viewport.classList.toggle("is-over-record", hit >= 0);
+      if (hit === activeIndex) cursor.set("[PLAY RECORD]");
+      else if (hit >= 0) cursor.set("[CENTER RECORD]");
+      else cursor.set("[SCROLL / DRAG]");
+      return;
+    }
+
+    if (ev.pointerId !== pointerId) return;
     const now = performance.now();
     const dx = ev.clientX - dragLastX;
     const dt = Math.max(0.004, (now - dragLastT) / 1000);
-    const deltaItems = -dx / getGeometry().spacingPx;
+    const spacing = geometryForWidth(rect.width).spacingPx;
+    const deltaItems = -dx / spacing;
     state = {
       ...state,
       offset: state.offset + deltaItems,
@@ -157,13 +148,24 @@ export function mountHomeView(
     dragLastT = now;
   };
 
-  const endDrag = (): void => {
+  const endDrag = (ev?: PointerEvent): void => {
     if (!dragging) return;
     dragging = false;
     pointerId = null;
     viewport?.classList.remove("is-dragging");
-    cursor.clear();
+    if (dragMoved < 10 && ev && threeStage) {
+      const hit = threeStage.hitTest(ev.clientX, ev.clientY);
+      if (hit === activeIndex) {
+        openCentered();
+        return;
+      }
+      if (hit >= 0) {
+        state = goToNearestIndex(state, hit);
+        return;
+      }
+    }
     state = applyFling(state, dragVelocity);
+    cursor.set(hoveredRecord === activeIndex ? "[PLAY RECORD]" : "[SCROLL / DRAG]");
   };
 
   const onWheel = (ev: WheelEvent): void => {
@@ -194,41 +196,23 @@ export function mountHomeView(
     }
   };
 
-  const onSleeveClick = (ev: MouseEvent): void => {
-    if (dragMoved > 14) {
-      dragMoved = 0;
-      return;
-    }
-    const target = ev.currentTarget;
-    if (!(target instanceof HTMLButtonElement)) return;
-    const idx = Number(target.dataset["sleeveIdx"]);
-    const rawSlug = target.dataset["slug"] ?? "";
-    if (Number.isNaN(idx)) return;
-    if (idx === activeIndex && isRecordSlug(rawSlug)) {
-      onNavigate({ kind: "work", slug: rawSlug });
-    } else {
-      state = goToNearestIndex(state, idx);
-    }
+  const onSrClick = (ev: MouseEvent): void => {
+    const btn = ev.currentTarget;
+    if (!(btn instanceof HTMLButtonElement)) return;
+    const raw = btn.dataset["slug"] ?? "";
+    if (isRecordSlug(raw)) onNavigate({ kind: "work", slug: raw });
   };
-
   const onPrev = (): void => { state = nudgeCarousel(state, -1); };
   const onNext = (): void => { state = nudgeCarousel(state, 1); };
   const onOpenLinkClick = (ev: MouseEvent): void => { ev.preventDefault(); openCentered(); };
-  const onSleeveLeave = (): void => { if (!dragging) cursor.clear(); };
-  const onSleeveEnter = (ev: MouseEvent): void => {
-    if (dragging || !(ev.currentTarget instanceof HTMLButtonElement)) return;
-    cursor.set(Number(ev.currentTarget.dataset["sleeveIdx"]) === activeIndex ? "[PLAY RECORD]" : "[BRING TO CENTER]");
-  };
+  const onViewportLeave = (): void => { if (!dragging) cursor.clear(); };
 
-  for (const el of sleeveEls) {
-    el.addEventListener("click", onSleeveClick);
-    el.addEventListener("mouseenter", onSleeveEnter);
-    el.addEventListener("mouseleave", onSleeveLeave);
-  }
+  for (const b of srBtns) b.addEventListener("click", onSrClick);
   prevBtn?.addEventListener("click", onPrev);
   nextBtn?.addEventListener("click", onNext);
   openLink?.addEventListener("click", onOpenLinkClick);
   viewport?.addEventListener("pointerdown", onPointerDown);
+  viewport?.addEventListener("pointerleave", onViewportLeave);
   window.addEventListener("pointermove", onPointerMove);
   window.addEventListener("pointerup", endDrag);
   window.addEventListener("pointercancel", endDrag);
@@ -236,7 +220,7 @@ export function mountHomeView(
   window.addEventListener("keydown", onKeyDown);
 
   syncCaption(activeIndex, false);
-  renderPositions();
+  threeStage?.render(state.offset, 0, 0, 0.016, reducedMotionQuery.matches);
   rafId = window.requestAnimationFrame(onFrame);
 
   return {
@@ -244,15 +228,13 @@ export function mountHomeView(
       cursor.clear();
       window.cancelAnimationFrame(rafId);
       if (wheelTimer !== null) window.clearTimeout(wheelTimer);
-      for (const el of sleeveEls) {
-        el.removeEventListener("click", onSleeveClick);
-        el.removeEventListener("mouseenter", onSleeveEnter);
-        el.removeEventListener("mouseleave", onSleeveLeave);
-      }
+      threeStage?.dispose();
+      for (const b of srBtns) b.removeEventListener("click", onSrClick);
       prevBtn?.removeEventListener("click", onPrev);
       nextBtn?.removeEventListener("click", onNext);
       openLink?.removeEventListener("click", onOpenLinkClick);
       viewport?.removeEventListener("pointerdown", onPointerDown);
+      viewport?.removeEventListener("pointerleave", onViewportLeave);
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("pointerup", endDrag);
       window.removeEventListener("pointercancel", endDrag);
