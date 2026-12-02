@@ -58,19 +58,25 @@ function bootstrap(): void {
               lastCarouselIndex = idx;
             },
             (r) => navigate(r, true),
+            shell.cursor,
           );
           break;
         case "work":
-          activeView = mountDossierView(shell.stage, currentRoute.slug, (r) => navigate(r, true));
+          activeView = mountDossierView(
+            shell.stage,
+            currentRoute.slug,
+            (r) => navigate(r, true),
+            shell.cursor,
+          );
           break;
         case "about":
-          activeView = mountAboutView(shell.stage, (r) => navigate(r, true));
+          activeView = mountAboutView(shell.stage, (r) => navigate(r, true), shell.cursor);
           break;
         case "watch":
-          activeView = mountWatchView(shell.stage, (r) => navigate(r, true));
+          activeView = mountWatchView(shell.stage, (r) => navigate(r, true), shell.cursor);
           break;
         case "blind-listen":
-          activeView = mountBlindListenView(shell.stage);
+          activeView = mountBlindListenView(shell.stage, shell.cursor);
           break;
         case "download":
           activeView = mountDownloadView(shell.stage);

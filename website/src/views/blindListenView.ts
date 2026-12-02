@@ -1,10 +1,14 @@
 import { renderBlindSleeveMaskedSvg, renderBlindSleeveRevealedSvg } from "../art/sleeveArt";
+import type { CursorCaptionController } from "../chrome/cursorCaption";
 import { iconArrow, iconFlip, iconPause, iconPlay } from "../chrome/icons";
 import { BlindListenAudioEngine } from "../core/audioEngine";
 import { BLIND_RECORDS } from "../data/blindCrates";
 import type { ViewHandle } from "./homeView";
 
-export function mountBlindListenView(container: HTMLElement): ViewHandle {
+export function mountBlindListenView(
+  container: HTMLElement,
+  cursor: CursorCaptionController,
+): ViewHandle {
   const engine = new BlindListenAudioEngine();
   let trackIdx = 0;
   let revealed = false;
@@ -222,14 +226,11 @@ export function mountBlindListenView(container: HTMLElement): ViewHandle {
     syncPlayButton();
   };
 
-  const onPlayEvent = (): void => {
-    void onPlayClick();
-  };
-
-  const onTurnClick = (): void => {
-    revealed = !revealed;
-    syncRecordUi();
-  };
+  const onPlayEvent = (): void => { void onPlayClick(); };
+  const onTurnClick = (): void => { revealed = !revealed; syncRecordUi(); };
+  const onSceneClick = (): void => onTurnClick();
+  const onSceneEnter = (): void => cursor.set(revealed ? "[HIDE SLEEVE]" : "[TURN OVER]");
+  const onSceneLeave = (): void => cursor.clear();
 
   const onNextClick = (): void => {
     const wasPlaying = playing;
@@ -238,11 +239,12 @@ export function mountBlindListenView(container: HTMLElement): ViewHandle {
     revealed = false;
     elapsedSec = 0;
     syncRecordUi();
-    if (wasPlaying) {
-      void onPlayClick();
-    }
+    if (wasPlaying) void onPlayClick();
   };
 
+  scene?.addEventListener("click", onSceneClick);
+  scene?.addEventListener("mouseenter", onSceneEnter);
+  scene?.addEventListener("mouseleave", onSceneLeave);
   playBtn?.addEventListener("click", onPlayEvent);
   turnBtn?.addEventListener("click", onTurnClick);
   nextBtn?.addEventListener("click", onNextClick);
@@ -253,11 +255,15 @@ export function mountBlindListenView(container: HTMLElement): ViewHandle {
 
   return {
     dispose: () => {
+      cursor.clear();
       window.cancelAnimationFrame(scopeRaf);
       if (elapsedTimer !== null) {
         window.clearInterval(elapsedTimer);
       }
       engine.dispose();
+      scene?.removeEventListener("click", onSceneClick);
+      scene?.removeEventListener("mouseenter", onSceneEnter);
+      scene?.removeEventListener("mouseleave", onSceneLeave);
       playBtn?.removeEventListener("click", onPlayEvent);
       turnBtn?.removeEventListener("click", onTurnClick);
       nextBtn?.removeEventListener("click", onNextClick);

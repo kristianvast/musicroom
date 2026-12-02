@@ -3,9 +3,12 @@ import {
   activeIndexFromOffset,
   applyFling,
   createCarouselState,
+  goToNearestIndex,
   nudgeCarousel,
   projectSleeve,
   stepCarousel,
+  wrapDelta,
+  wrapIndex,
   type ArcGeometry,
 } from "../core/carouselMath";
 
@@ -16,16 +19,21 @@ const DESKTOP_GEO: ArcGeometry = {
 };
 
 describe("carouselMath", () => {
-  test("clamps initial index and nudges within bounds", () => {
-    const start = createCarouselState(6, -3);
-    expect(start.offset).toBe(0);
-    expect(start.target).toBe(0);
+  test("wraps indices and nudges infinitely in both directions", () => {
+    const start = createCarouselState(6, 0);
+    const leftOne = nudgeCarousel(start, -1);
+    expect(leftOne.target).toBe(-1);
+    expect(wrapIndex(leftOne.target, 6)).toBe(5);
 
-    const nudgedBack = nudgeCarousel(start, -1);
-    expect(nudgedBack.target).toBe(0);
+    const rightWrap = nudgeCarousel(createCarouselState(6, 5), 1);
+    expect(wrapIndex(rightWrap.target, 6)).toBe(0);
+  });
 
-    const nudgedEnd = nudgeCarousel(createCarouselState(6, 5), 2);
-    expect(nudgedEnd.target).toBe(5);
+  test("takes shortest arc path when clicking a wrapped neighbor", () => {
+    const start = createCarouselState(6, 0);
+    const toLast = goToNearestIndex(start, 5);
+    expect(toLast.target).toBe(-1);
+    expect(wrapDelta(5, 0, 6)).toBe(-1);
   });
 
   test("spring integration settles smoothly onto target index", () => {
@@ -39,9 +47,9 @@ describe("carouselMath", () => {
   });
 
   test("projects symmetric arc coordinates and vinyl peek only near center", () => {
-    const center = projectSleeve(2, 2, DESKTOP_GEO);
-    const left = projectSleeve(1, 2, DESKTOP_GEO);
-    const right = projectSleeve(3, 2, DESKTOP_GEO);
+    const center = projectSleeve(0, 0, DESKTOP_GEO, 6);
+    const left = projectSleeve(5, 0, DESKTOP_GEO, 6);
+    const right = projectSleeve(1, 0, DESKTOP_GEO, 6);
 
     expect(center.xPx).toBeCloseTo(0, 5);
     expect(center.yPx).toBeCloseTo(0, 5);
@@ -56,9 +64,8 @@ describe("carouselMath", () => {
     expect(right.discPeek).toBe(0);
   });
 
-  test("fling velocity projects target forward and stays within bounds", () => {
-    const flung = applyFling(createCarouselState(6, 1), 4.5);
-    expect(flung.target).toBeGreaterThanOrEqual(1);
-    expect(flung.target).toBeLessThanOrEqual(5);
+  test("fling velocity projects target forward smoothly", () => {
+    const flung = applyFling(createCarouselState(6, 1), 3.0);
+    expect(flung.target).toBeGreaterThan(1);
   });
 });

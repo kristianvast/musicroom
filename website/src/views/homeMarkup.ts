@@ -11,10 +11,19 @@ export function renderHomeMarkup(): string {
         data-sleeve-idx="${idx}"
         data-slug="${rec.slug}"
         style="--disc-accent: ${rec.accent}"
-        aria-label="Select ${rec.title}, ${rec.catalogNo}, ${rec.year}"
+        aria-label="Open ${rec.title}, ${rec.catalogNo}, ${rec.year}"
       >
         <span class="arc-vinyl" aria-hidden="true"></span>
-        <span class="arc-sleeve-card">${renderCatalogSleeveSvg(rec)}</span>
+        <span class="arc-spine arc-spine--left" aria-hidden="true">
+          <span>${rec.catalogNo} · ${rec.shortTitle}</span>
+        </span>
+        <span class="arc-spine arc-spine--right" aria-hidden="true">
+          <span>33 RPM · ${rec.year}</span>
+        </span>
+        <span class="arc-sleeve-card">
+          ${renderCatalogSleeveSvg(rec)}
+          <span class="arc-sleeve-sheen" aria-hidden="true"></span>
+        </span>
       </button>
     `,
   ).join("");
@@ -25,23 +34,20 @@ export function renderHomeMarkup(): string {
       <div class="arc-viewport" data-arc-viewport>
         ${sleevesMarkup}
       </div>
+      <button type="button" class="arc-edge-nav arc-edge-nav--prev" data-prev aria-label="Previous record">
+        ${iconArrow("left")}
+      </button>
+      <button type="button" class="arc-edge-nav arc-edge-nav--next" data-next aria-label="Next record">
+        ${iconArrow("right")}
+      </button>
       <div class="arc-caption" aria-live="polite">
-        <h1 class="arc-caption-title" data-cap-title></h1>
+        <a href="#/work/your-room" class="arc-title-link" data-open-link>
+          <h1 class="arc-caption-title" data-cap-title></h1>
+        </a>
         <p class="arc-caption-summary" data-cap-summary></p>
         <div class="arc-caption-meta">
           <span data-cap-discipline></span>
           <span class="tabular" data-cap-index></span>
-        </div>
-        <div class="arc-controls">
-          <button type="button" class="crt-action crt-action--icon" data-prev aria-label="Previous record">
-            ${iconArrow("left")}
-          </button>
-          <button type="button" class="crt-action crt-action--primary" data-open>
-            OPEN RECORD
-          </button>
-          <button type="button" class="crt-action crt-action--icon" data-next aria-label="Next record">
-            ${iconArrow("right")}
-          </button>
         </div>
       </div>
     </section>

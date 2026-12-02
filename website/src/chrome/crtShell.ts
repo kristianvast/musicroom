@@ -1,9 +1,11 @@
 import { detectSourceLabel, formatLocalClock, formatTapeCounter } from "../core/osDetect";
 import type { Route } from "../core/router";
+import { createCursorCaption, type CursorCaptionController } from "./cursorCaption";
 import { renderCrtShellMarkup } from "./shellMarkup";
 
 export type CrtShellController = {
   readonly stage: HTMLElement;
+  readonly cursor: CursorCaptionController;
   readonly setActiveRoute: (route: Route) => void;
   readonly triggerChannelSwitch: (onSwap: () => void) => void;
   readonly closeMobileMenu: () => void;
@@ -18,6 +20,7 @@ export function mountCrtShell(
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   root.innerHTML = renderCrtShellMarkup(sourceLabel);
 
+  const tube = root.querySelector<HTMLElement>("[data-crt-tube]");
   const stage = root.querySelector<HTMLElement>("#crt-stage");
   const counterEl = root.querySelector<HTMLElement>("[data-counter]");
   const clockEl = root.querySelector<HTMLElement>("[data-clock]");
@@ -31,9 +34,17 @@ export function mountCrtShell(
   const menuBtn = root.querySelector<HTMLButtonElement>("[data-menu-toggle]");
   const drawer = root.querySelector<HTMLElement>("#mobile-drawer");
 
-  if (!stage) {
+  if (!stage || !tube) {
     throw new Error("CRT stage mount failed");
   }
+
+  const cursor = createCursorCaption(tube);
+
+  const revealHud = (): void => {
+    for (const el of root.querySelectorAll<HTMLElement>(".rv-i")) {
+      el.classList.add("rv-in");
+    }
+  };
 
   const startedAt = Date.now();
   const clockInterval = window.setInterval(() => {
@@ -80,14 +91,10 @@ export function mountCrtShell(
 
   const onLinkClick = (ev: MouseEvent): void => {
     const target = ev.target;
-    if (!(target instanceof Element)) {
-      return;
-    }
+    if (!(target instanceof Element)) return;
     const anchor = target.closest<HTMLAnchorElement>("a[data-route]");
     const kind = anchor?.dataset["route"];
-    if (!anchor || !kind) {
-      return;
-    }
+    if (!anchor || !kind) return;
     ev.preventDefault();
     setMenuOpen(false);
     if (kind === "home" || kind === "about" || kind === "watch" || kind === "blind-listen" || kind === "download") {
@@ -100,9 +107,7 @@ export function mountCrtShell(
   let bootFallbackTimer: number | null = null;
   let bootDone = false;
   const finishBoot = (): void => {
-    if (bootDone) {
-      return;
-    }
+    if (bootDone) return;
     bootDone = true;
     window.cancelAnimationFrame(bootFrame);
     if (bootFallbackTimer !== null) {
@@ -110,6 +115,7 @@ export function mountCrtShell(
       bootFallbackTimer = null;
     }
     loaderEl?.classList.add("is-done");
+    revealHud();
   };
 
   if (reducedMotion) {
@@ -121,15 +127,9 @@ export function mountCrtShell(
     const stepBoot = (now: number): void => {
       const progress = Math.max(0, Math.min(1, (now - bootStart) / 480));
       const filled = Math.round(progress * totalTicks);
-      if (loaderPct) {
-        loaderPct.textContent = String(Math.round(progress * 100)).padStart(2, "0");
-      }
-      if (loaderTicks) {
-        loaderTicks.textContent = "|".repeat(filled);
-      }
-      if (loaderDashes) {
-        loaderDashes.textContent = "-".repeat(Math.max(0, totalTicks - filled));
-      }
+      if (loaderPct) loaderPct.textContent = String(Math.round(progress * 100)).padStart(2, "0");
+      if (loaderTicks) loaderTicks.textContent = "|".repeat(filled);
+      if (loaderDashes) loaderDashes.textContent = "-".repeat(Math.max(0, totalTicks - filled));
       if (progress < 1) {
         bootFrame = window.requestAnimationFrame(stepBoot);
       } else {
@@ -144,11 +144,12 @@ export function mountCrtShell(
 
   const setActiveRoute = (route: Route): void => {
     const activeKey = route.kind === "work" ? "home" : route.kind;
-    stage.classList.toggle("is-locked", route.kind === "home");
+    const lockStage = route.kind === "home" || route.kind === "watch";
+    stage.classList.toggle("is-locked", lockStage);
+    stage.classList.toggle("is-filmstrip", route.kind === "work");
+    cursor.clear();
     for (const link of root.querySelectorAll<HTMLAnchorElement>("a[data-route]")) {
-      if (link.classList.contains("hud-brand")) {
-        continue;
-      }
+      if (link.classList.contains("hud-brand")) continue;
       if (link.dataset["route"] === activeKey) {
         link.setAttribute("aria-current", "page");
       } else {
@@ -158,19 +159,16 @@ export function mountCrtShell(
   };
 
   const triggerChannelSwitch = (onSwap: () => void): void => {
-    if (switchTimer !== null) {
-      window.clearTimeout(switchTimer);
-    }
-    if (clearFxTimer !== null) {
-      window.clearTimeout(clearFxTimer);
-    }
+    if (switchTimer !== null) window.clearTimeout(switchTimer);
+    if (clearFxTimer !== null) window.clearTimeout(clearFxTimer);
+    cursor.clear();
     if (reducedMotion || !channelFx) {
       stage.classList.add("is-fading");
       switchTimer = window.setTimeout(() => {
         onSwap();
         stage.scrollTop = 0;
         stage.classList.remove("is-fading");
-      }, 90);
+      }, 120);
       return;
     }
     channelFx.classList.remove("is-switching");
@@ -187,21 +185,17 @@ export function mountCrtShell(
 
   return {
     stage,
+    cursor,
     setActiveRoute,
     triggerChannelSwitch,
     closeMobileMenu: () => setMenuOpen(false),
     dispose: () => {
+      cursor.dispose();
       window.clearInterval(clockInterval);
       window.cancelAnimationFrame(bootFrame);
-      if (bootFallbackTimer !== null) {
-        window.clearTimeout(bootFallbackTimer);
-      }
-      if (switchTimer !== null) {
-        window.clearTimeout(switchTimer);
-      }
-      if (clearFxTimer !== null) {
-        window.clearTimeout(clearFxTimer);
-      }
+      if (bootFallbackTimer !== null) window.clearTimeout(bootFallbackTimer);
+      if (switchTimer !== null) window.clearTimeout(switchTimer);
+      if (clearFxTimer !== null) window.clearTimeout(clearFxTimer);
       bwBtn?.removeEventListener("click", onBwClick);
       menuBtn?.removeEventListener("click", onMenuClick);
       window.removeEventListener("keydown", onShellKeydown);

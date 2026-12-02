@@ -16,8 +16,8 @@ const NAV_ITEMS: readonly NavTarget[] = [
 
 export function renderCrtShellMarkup(sourceLabel: string): string {
   const navMarkup = NAV_ITEMS.map(
-    (item) =>
-      `<a class="hud-link" data-route="${item.route.kind}" href="${routeToHash(item.route)}">${item.label}</a>`,
+    (item, idx) =>
+      `<span class="rv"><span class="rv-i" style="transition-delay:${220 + idx * 55}ms"><a class="hud-link" data-route="${item.route.kind}" href="${routeToHash(item.route)}">${item.label}</a></span></span>`,
   ).join("");
 
   const mobileNavMarkup = [
@@ -30,13 +30,13 @@ export function renderCrtShellMarkup(sourceLabel: string): string {
 
   return `
     <div class="crt-shell">
-      <div class="crt-tube">
+      <div class="crt-tube" data-crt-tube>
         <header class="crt-head" aria-label="Broadcast navigation">
           <div class="hud-left">
-            <a class="hud-link" data-route="home" href="#/">
+            <span class="rv"><span class="rv-i" style="transition-delay:120ms"><a class="hud-link" data-route="home" href="#/">
               ${iconHomeBars()}<span>HOME</span>
-            </a>
-            <span class="hud-counter tabular" data-counter aria-label="Session tape counter">00:00:00</span>
+            </a></span></span>
+            <span class="rv"><span class="rv-i" style="transition-delay:170ms"><span class="hud-counter tabular" data-counter aria-label="Session tape counter">00:00:00</span></span></span>
           </div>
 
           <a class="hud-brand" data-route="home" href="#/" aria-label="The Music Room home">
@@ -46,8 +46,8 @@ export function renderCrtShellMarkup(sourceLabel: string): string {
             </span>
             <span class="hud-brand-rule" aria-hidden="true"></span>
             <span class="hud-brand-meta">
-              <span>RELEASE</span>
-              <span class="tabular">2026</span>
+              <span class="rv"><span class="rv-i" style="transition-delay:70ms">RELEASE</span></span>
+              <span class="rv"><span class="rv-i tabular" style="transition-delay:70ms">2026</span></span>
             </span>
           </a>
 
@@ -64,8 +64,8 @@ export function renderCrtShellMarkup(sourceLabel: string): string {
 
         <footer class="crt-foot" aria-label="Broadcast status bar">
           <div class="foot-left">
-            <span class="foot-clock tabular" data-clock>${formatLocalClock(new Date())}</span>
-            <button
+            <span class="rv"><span class="rv-i" style="transition-delay:120ms"><span class="foot-clock tabular" data-clock>${formatLocalClock(new Date())}</span></span></span>
+            <span class="rv"><span class="rv-i" style="transition-delay:160ms"><button
               type="button"
               class="bw-switch hud-btn"
               role="switch"
@@ -74,17 +74,17 @@ export function renderCrtShellMarkup(sourceLabel: string): string {
             >
               <span>B&amp;W</span>
               <span class="bw-state" data-bw-label>[OFF]</span>
-            </button>
+            </button></span></span>
           </div>
-          <span class="foot-center">AGPL-3.0 · LOCAL-FIRST RECORDS</span>
+          <span class="rv"><span class="rv-i" style="transition-delay:200ms"><span class="foot-center">AGPL-3.0 · LOCAL-FIRST RECORDS</span></span></span>
           <div class="foot-right">
-            <span class="foot-source">SOURCE: <strong>${sourceLabel}</strong></span>
-            <a
+            <span class="rv"><span class="rv-i" style="transition-delay:220ms"><span class="foot-source">SOURCE: <strong>${sourceLabel}</strong></span></span></span>
+            <span class="rv"><span class="rv-i" style="transition-delay:250ms"><a
               class="hud-link"
               href="https://github.com/Dbreen101/musicroom"
               target="_blank"
               rel="noopener noreferrer"
-            >GITHUB</a>
+            >GITHUB</a></span></span>
           </div>
         </footer>
 

@@ -26,56 +26,66 @@ export type ArcGeometry = {
   readonly maxTiltDeg: number;
 };
 
+export function wrapIndex(value: number, count: number): number {
+  if (count <= 1) return 0;
+  return ((Math.round(value) % count) + count) % count;
+}
+
+export function wrapDelta(index: number, offset: number, count: number): number {
+  if (count <= 1) return 0;
+  let d = (index - offset) % count;
+  if (d > count / 2) d -= count;
+  if (d < -count / 2) d += count;
+  return d;
+}
+
 export function geometryForWidth(width: number): ArcGeometry {
   if (width < 760) {
-    return { spacingPx: Math.max(210, width * 0.62), arcRadiusPx: 980, maxTiltDeg: 18 };
+    return { spacingPx: Math.max(216, width * 0.62), arcRadiusPx: 980, maxTiltDeg: 19 };
   }
   return {
-    spacingPx: Math.min(358, Math.max(255, width * 0.255)),
-    arcRadiusPx: Math.max(1220, width * 1.04),
+    spacingPx: Math.min(368, Math.max(264, width * 0.258)),
+    arcRadiusPx: Math.max(1280, width * 1.06),
     maxTiltDeg: 22,
   };
 }
 
 export function createCarouselState(count: number, initialIndex = 0): CarouselState {
   const safeCount = Math.max(1, count);
-  const clamped = Math.max(0, Math.min(safeCount - 1, initialIndex));
+  const start = wrapIndex(initialIndex, safeCount);
   return {
-    offset: clamped,
-    target: clamped,
+    offset: start,
+    target: start,
     velocity: 0,
     count: safeCount,
   };
 }
 
-export function clampIndex(value: number, count: number): number {
-  if (count <= 1) {
-    return 0;
-  }
-  return Math.max(0, Math.min(count - 1, value));
-}
-
 export function activeIndexFromOffset(offset: number, count: number): number {
-  return clampIndex(Math.round(offset), count);
+  return wrapIndex(offset, count);
 }
 
-export function setCarouselTarget(state: CarouselState, nextTarget: number): CarouselState {
+export function goToNearestIndex(state: CarouselState, desiredIndex: number): CarouselState {
+  const delta = wrapDelta(desiredIndex, state.target, state.count);
   return {
     ...state,
-    target: clampIndex(Math.round(nextTarget), state.count),
+    target: Math.round(state.target + delta),
   };
 }
 
 export function nudgeCarousel(state: CarouselState, delta: number): CarouselState {
-  return setCarouselTarget(state, Math.round(state.target) + delta);
+  return {
+    ...state,
+    target: Math.round(state.target) + delta,
+  };
 }
 
 export function applyFling(state: CarouselState, dragVelocityItemsPerSec: number): CarouselState {
-  const clampedVel = Math.max(-2.6, Math.min(2.6, dragVelocityItemsPerSec));
-  const projected = state.offset + clampedVel * 0.24;
+  const clampedVel = Math.max(-3.2, Math.min(3.2, dragVelocityItemsPerSec));
+  const projected = state.offset + clampedVel * 0.26;
   return {
     ...state,
-    target: clampIndex(Math.round(projected), state.count),
+    target: Math.round(projected),
     velocity: clampedVel * 0.35,
   };
 }
@@ -89,8 +99,8 @@ export function stepCarousel(
     return state;
   }
   const dt = Math.min(0.05, Math.max(0.001, dtSec));
-  const stiffness = 145;
-  const damping = 22;
+  const stiffness = 140;
+  const damping = 21;
   const displacement = state.target - state.offset;
   const accel = displacement * stiffness - state.velocity * damping;
   const nextVelocity = state.velocity + accel * dt;
@@ -114,20 +124,21 @@ export function projectSleeve(
   index: number,
   offset: number,
   geometry: ArcGeometry,
+  count: number,
 ): SleeveProjection {
-  const delta = index - offset;
+  const delta = wrapDelta(index, offset, count);
   const absDelta = Math.abs(delta);
   const angleRad = (delta * geometry.spacingPx) / geometry.arcRadiusPx;
   const xPx = Math.sin(angleRad) * geometry.arcRadiusPx;
-  const yPx = (1 - Math.cos(angleRad)) * geometry.arcRadiusPx * 0.72;
+  const yPx = (1 - Math.cos(angleRad)) * geometry.arcRadiusPx * 0.74;
   const rotateDeg = Math.max(
     -geometry.maxTiltDeg,
-    Math.min(geometry.maxTiltDeg, (angleRad * 180) / Math.PI * 0.88),
+    Math.min(geometry.maxTiltDeg, ((angleRad * 180) / Math.PI) * 0.9),
   );
-  const rotateYDeg = Math.max(-28, Math.min(28, -delta * 11));
-  const scale = Math.max(0.76, 1 - absDelta * 0.085);
-  const opacity = absDelta > 2.65 ? 0 : Math.max(0.14, 1 - Math.pow(absDelta / 2.65, 1.65));
-  const discPeek = Math.max(0, 1 - absDelta / 0.38);
+  const rotateYDeg = Math.max(-34, Math.min(34, -delta * 14));
+  const scale = Math.max(0.75, 1 - absDelta * 0.085);
+  const opacity = absDelta > 2.6 ? 0 : Math.max(0.12, 1 - Math.pow(absDelta / 2.6, 1.55));
+  const discPeek = Math.max(0, 1 - absDelta / 0.36);
   const zIndex = Math.max(1, Math.round(50 - absDelta * 10));
 
   return {
@@ -141,7 +152,7 @@ export function projectSleeve(
     opacity,
     zIndex,
     discPeek,
-    isActive: absDelta < 0.35,
-    visible: absDelta <= 2.75,
+    isActive: absDelta < 0.34,
+    visible: absDelta <= 2.7,
   };
 }

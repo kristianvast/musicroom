@@ -1,178 +1,242 @@
 import { renderDossierPlateSvg } from "../art/dossierPlates";
-import { iconArrow } from "../chrome/icons";
+import type { CursorCaptionController } from "../chrome/cursorCaption";
 import type { RecordSlug, Route } from "../core/router";
 import { CATALOG_RECORDS, findRecordBySlug } from "../data/catalog";
+import { renderDossierFilmstripMarkup } from "./dossierMarkup";
 import type { ViewHandle } from "./homeView";
 
 export function mountDossierView(
   container: HTMLElement,
   slug: RecordSlug,
   onNavigate: (route: Route) => void,
+  cursor: CursorCaptionController,
 ): ViewHandle {
   const record = findRecordBySlug(slug);
   const currentIdx = CATALOG_RECORDS.findIndex((item) => item.slug === record.slug);
   const nextRecord = CATALOG_RECORDS[(currentIdx + 1) % CATALOG_RECORDS.length] ?? record;
-  let plateIndex = 0;
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  const systemsMarkup = record.systems.map((s) => `<li>${s}</li>`).join("");
-  const highlightsMarkup = record.highlights.map((h) => `<li>${h}</li>`).join("");
-  const briefParagraphs = record.briefBody.map((p) => `<p>${p}</p>`).join("");
-  const tabsMarkup = record.plates
-    .map(
-      (plate, idx) =>
-        `<button type="button" class="crt-action" data-plate-idx="${idx}" aria-pressed="${idx === 0 ? "true" : "false"}">${plate.label}</button>`,
-    )
-    .join("");
+  container.innerHTML = renderDossierFilmstripMarkup(record, nextRecord);
 
-  container.innerHTML = `
-    <article class="channel-pad" aria-label="${record.title} dossier">
-      <div class="dossier-shell">
-        <div>
-          <div class="dossier-meta-grid">
-            <div>
-              <p class="bracket-label">[RECORD]</p>
-              <ul class="dossier-meta-list">
-                <li>${record.shortTitle}</li>
-                <li class="tabular">${record.catalogNo}</li>
-              </ul>
-            </div>
-            <div>
-              <p class="bracket-label">[RELEASE]</p>
-              <ul class="dossier-meta-list">
-                <li class="tabular">v2026.11.24-2</li>
-                <li>${record.year}</li>
-              </ul>
-            </div>
-            <div>
-              <p class="bracket-label">[SYSTEMS]</p>
-              <ul class="dossier-meta-list">${systemsMarkup}</ul>
-            </div>
-            <div>
-              <p class="bracket-label">[IN THE ROOM]</p>
-              <ul class="dossier-meta-list">${highlightsMarkup}</ul>
-            </div>
-          </div>
+  const viewEl = container.querySelector<HTMLElement>("[data-pj-view]");
+  const trackEl = container.querySelector<HTMLElement>("[data-pj-track]");
+  const progressEl = container.querySelector<HTMLElement>("[data-pj-progress]");
+  const ticksEl = container.querySelector<HTMLElement>("[data-pj-ticks]");
+  const dashesEl = container.querySelector<HTMLElement>("[data-pj-dashes]");
+  const zoomModal = container.querySelector<HTMLElement>("[data-pj-zoom]");
+  const zoomStage = container.querySelector<HTMLElement>("[data-zoom-stage]");
+  const zoomTitle = container.querySelector<HTMLElement>("[data-zoom-title]");
+  const zoomCap = container.querySelector<HTMLElement>("[data-zoom-cap]");
+  const zoomClose = container.querySelector<HTMLButtonElement>("[data-zoom-close]");
+  const zoomPrev = container.querySelector<HTMLButtonElement>("[data-zoom-prev]");
+  const zoomNext = container.querySelector<HTMLButtonElement>("[data-zoom-next]");
 
-          <h1 class="dossier-title">${record.title}</h1>
-          <p class="dossier-lead">${record.briefHeading}</p>
+  let scrollCurrent = 0;
+  let scrollTarget = 0;
+  let dragging = false;
+  let dragStartX = 0;
+  let dragStartScroll = 0;
+  let dragMoved = 0;
+  let rafId = 0;
+  let zoomIndex: number | null = null;
+  const totalTicks = 128;
 
-          <div class="dossier-section">
-            <p class="bracket-label">[HOW IT WORKS]</p>
-            <h2>Plain rules, local control.</h2>
-            ${briefParagraphs}
-          </div>
+  const isHorizontalMode = (): boolean => window.innerWidth > 900;
 
-          <div class="dossier-section">
-            <p class="bracket-label">[ARCHITECTURE]</p>
-            <p>${record.architectureNote}</p>
-          </div>
+  const maxScroll = (): number => {
+    if (!viewEl || !trackEl) return 0;
+    return Math.max(0, trackEl.scrollWidth - viewEl.clientWidth);
+  };
 
-          <div class="dossier-actions">
-            <button type="button" class="crt-action" data-go-home>
-              ${iconArrow("left")}<span>BACK TO CRATES</span>
-            </button>
-            ${
-              record.slug === "record-shop"
-                ? `<button type="button" class="crt-action crt-action--primary" data-go-blind>TRY BLIND LISTEN</button>`
-                : `<button type="button" class="crt-action crt-action--primary" data-go-download>GET THE APP</button>`
-            }
-            <button type="button" class="crt-action" data-go-next>
-              <span>NEXT: ${nextRecord.shortTitle}</span>${iconArrow("right")}
-            </button>
-          </div>
-        </div>
+  const renderProgress = (ratio: number): void => {
+    const clamped = Math.max(0, Math.min(1, ratio));
+    const filled = Math.max(2, Math.round(clamped * totalTicks));
+    if (ticksEl) ticksEl.textContent = "|".repeat(filled);
+    if (dashesEl) dashesEl.textContent = "-".repeat(Math.max(0, totalTicks - filled));
+  };
 
-        <aside class="dossier-stage" aria-label="Interface plates">
-          <div class="plate-monitor">
-            <div class="plate-monitor-head">
-              <span data-plate-code></span>
-              <span class="tabular" data-plate-count></span>
-            </div>
-            <div class="plate-canvas" data-plate-canvas></div>
-            <p class="plate-caption" data-plate-caption></p>
-          </div>
-          <div class="plate-tabs" role="group" aria-label="Select interface plate">
-            ${tabsMarkup}
-          </div>
-          <div class="dossier-progress">
-            <span>DOSSIER ${String(currentIdx + 1).padStart(2, "0")} OF ${String(CATALOG_RECORDS.length).padStart(2, "0")}</span>
-            <span>THE MUSIC ROOM · ${record.shortTitle}</span>
-          </div>
-        </aside>
-      </div>
-    </article>
-  `;
+  const renderTrack = (): void => {
+    if (!trackEl) return;
+    if (!isHorizontalMode()) {
+      trackEl.style.transform = "";
+      return;
+    }
+    const max = maxScroll();
+    scrollTarget = Math.max(0, Math.min(max, scrollTarget));
+    if (reducedMotion || dragging) {
+      scrollCurrent = scrollTarget;
+    } else {
+      scrollCurrent += (scrollTarget - scrollCurrent) * 0.14;
+      if (Math.abs(scrollTarget - scrollCurrent) < 0.4) scrollCurrent = scrollTarget;
+    }
+    trackEl.style.transform = `translate3d(${(-scrollCurrent).toFixed(1)}px, 0, 0)`;
+    renderProgress(max > 0 ? scrollCurrent / max : 0);
+  };
 
-  const codeEl = container.querySelector<HTMLElement>("[data-plate-code]");
-  const countEl = container.querySelector<HTMLElement>("[data-plate-count]");
-  const canvasEl = container.querySelector<HTMLElement>("[data-plate-canvas]");
-  const captionEl = container.querySelector<HTMLElement>("[data-plate-caption]");
-  const tabBtns = [...container.querySelectorAll<HTMLButtonElement>("[data-plate-idx]")];
+  const tick = (): void => {
+    renderTrack();
+    rafId = window.requestAnimationFrame(tick);
+  };
 
-  const renderPlate = (idx: number): void => {
+  const openZoom = (idx: number): void => {
     const plate = record.plates[idx];
-    if (!plate) {
+    if (!plate || !zoomModal) return;
+    zoomIndex = idx;
+    if (zoomTitle) zoomTitle.textContent = `${plate.code} · ${plate.label}`;
+    if (zoomStage) zoomStage.innerHTML = renderDossierPlateSvg(plate.id);
+    if (zoomCap) zoomCap.textContent = plate.caption;
+    zoomModal.hidden = false;
+    cursor.clear();
+    zoomClose?.focus();
+  };
+
+  const closeZoom = (): void => {
+    if (!zoomModal) return;
+    zoomIndex = null;
+    zoomModal.hidden = true;
+  };
+
+  const onWheel = (ev: WheelEvent): void => {
+    if (!isHorizontalMode() || zoomIndex !== null) return;
+    const delta = Math.abs(ev.deltaX) > Math.abs(ev.deltaY) ? ev.deltaX : ev.deltaY;
+    if (Math.abs(delta) < 1) return;
+    ev.preventDefault();
+    scrollTarget += delta * 1.15;
+  };
+
+  const onPointerDown = (ev: PointerEvent): void => {
+    if (!isHorizontalMode() || ev.button !== 0 || zoomIndex !== null) return;
+    const target = ev.target;
+    if (target instanceof Element && target.closest("button, a")) return;
+    dragging = true;
+    dragStartX = ev.clientX;
+    dragStartScroll = scrollTarget;
+    dragMoved = 0;
+    viewEl?.classList.add("is-dragging");
+    cursor.set("[SCRUB REEL]");
+  };
+
+  const onPointerMove = (ev: PointerEvent): void => {
+    if (!dragging) return;
+    const dx = ev.clientX - dragStartX;
+    dragMoved = Math.max(dragMoved, Math.abs(dx));
+    scrollTarget = dragStartScroll - dx * 1.2;
+  };
+
+  const endDrag = (): void => {
+    if (!dragging) return;
+    dragging = false;
+    viewEl?.classList.remove("is-dragging");
+    cursor.clear();
+  };
+
+  const onProgressClick = (ev: MouseEvent): void => {
+    if (!progressEl || !isHorizontalMode()) return;
+    const rect = progressEl.getBoundingClientRect();
+    const ratio = (ev.clientX - rect.left) / Math.max(1, rect.width);
+    scrollTarget = maxScroll() * Math.max(0, Math.min(1, ratio));
+  };
+
+  const onKeyDown = (ev: KeyboardEvent): void => {
+    if (zoomIndex !== null) {
+      if (ev.key === "Escape") {
+        ev.preventDefault();
+        closeZoom();
+      } else if (ev.key === "ArrowRight") {
+        openZoom((zoomIndex + 1) % record.plates.length);
+      } else if (ev.key === "ArrowLeft") {
+        openZoom((zoomIndex - 1 + record.plates.length) % record.plates.length);
+      }
       return;
     }
-    plateIndex = idx;
-    if (codeEl) {
-      codeEl.textContent = plate.code;
-    }
-    if (countEl) {
-      countEl.textContent = `PLATE ${String(idx + 1).padStart(2, "0")} / ${String(record.plates.length).padStart(2, "0")}`;
-    }
-    if (canvasEl) {
-      canvasEl.innerHTML = renderDossierPlateSvg(plate.id);
-    }
-    if (captionEl) {
-      captionEl.textContent = plate.caption;
-    }
-    for (let i = 0; i < tabBtns.length; i += 1) {
-      tabBtns[i]?.setAttribute("aria-pressed", i === idx ? "true" : "false");
+    if (!isHorizontalMode()) return;
+    if (ev.key === "ArrowRight") {
+      scrollTarget += 460;
+    } else if (ev.key === "ArrowLeft") {
+      scrollTarget -= 460;
     }
   };
 
-  const onTabClick = (ev: MouseEvent): void => {
+  const zoomBtns = [...container.querySelectorAll<HTMLButtonElement>("[data-zoom-idx]")];
+  const onZoomClick = (ev: MouseEvent): void => {
+    if (dragMoved > 12) return;
     const btn = ev.currentTarget;
-    if (!(btn instanceof HTMLButtonElement)) {
-      return;
-    }
-    const idx = Number(btn.dataset["plateIdx"]);
-    if (!Number.isNaN(idx) && idx !== plateIndex) {
-      renderPlate(idx);
-    }
+    if (!(btn instanceof HTMLButtonElement)) return;
+    const idx = Number(btn.dataset["zoomIdx"]);
+    if (!Number.isNaN(idx)) openZoom(idx);
   };
+  const onShotEnter = (): void => cursor.set("[FOCUS]");
+  const onShotLeave = (): void => cursor.clear();
+  const onNextEnter = (): void => cursor.set("[PLAY NEXT]");
 
-  for (const btn of tabBtns) {
-    btn.addEventListener("click", onTabClick);
+  for (const btn of zoomBtns) {
+    btn.addEventListener("click", onZoomClick);
+    btn.addEventListener("mouseenter", onShotEnter);
+    btn.addEventListener("mouseleave", onShotLeave);
+  }
+
+  const nextBtns = [...container.querySelectorAll<HTMLButtonElement>("[data-go-next]")];
+  const onNext = (): void => onNavigate({ kind: "work", slug: nextRecord.slug });
+  for (const btn of nextBtns) {
+    btn.addEventListener("click", onNext);
+    btn.addEventListener("mouseenter", onNextEnter);
+    btn.addEventListener("mouseleave", onShotLeave);
   }
 
   const homeBtn = container.querySelector<HTMLButtonElement>("[data-go-home]");
-  const nextBtn = container.querySelector<HTMLButtonElement>("[data-go-next]");
-  const blindBtn = container.querySelector<HTMLButtonElement>("[data-go-blind]");
-  const dlBtn = container.querySelector<HTMLButtonElement>("[data-go-download]");
-
+  const primaryBtn = container.querySelector<HTMLButtonElement>("[data-go-primary]");
   const onHome = (): void => onNavigate({ kind: "home" });
-  const onNext = (): void => onNavigate({ kind: "work", slug: nextRecord.slug });
-  const onBlind = (): void => onNavigate({ kind: "blind-listen" });
-  const onDownload = (): void => onNavigate({ kind: "download" });
+  const onPrimary = (): void =>
+    onNavigate(record.slug === "record-shop" ? { kind: "blind-listen" } : { kind: "download" });
+  const onZoomPrev = (): void => {
+    if (zoomIndex !== null) openZoom((zoomIndex - 1 + record.plates.length) % record.plates.length);
+  };
+  const onZoomNext = (): void => {
+    if (zoomIndex !== null) openZoom((zoomIndex + 1) % record.plates.length);
+  };
 
   homeBtn?.addEventListener("click", onHome);
-  nextBtn?.addEventListener("click", onNext);
-  blindBtn?.addEventListener("click", onBlind);
-  dlBtn?.addEventListener("click", onDownload);
+  primaryBtn?.addEventListener("click", onPrimary);
+  zoomClose?.addEventListener("click", closeZoom);
+  zoomPrev?.addEventListener("click", onZoomPrev);
+  zoomNext?.addEventListener("click", onZoomNext);
+  progressEl?.addEventListener("click", onProgressClick);
+  viewEl?.addEventListener("wheel", onWheel, { passive: false });
+  viewEl?.addEventListener("pointerdown", onPointerDown);
+  window.addEventListener("pointermove", onPointerMove);
+  window.addEventListener("pointerup", endDrag);
+  window.addEventListener("pointercancel", endDrag);
+  window.addEventListener("keydown", onKeyDown);
 
-  renderPlate(0);
+  renderProgress(0);
+  rafId = window.requestAnimationFrame(tick);
 
   return {
     dispose: () => {
-      for (const btn of tabBtns) {
-        btn.removeEventListener("click", onTabClick);
+      cursor.clear();
+      window.cancelAnimationFrame(rafId);
+      for (const btn of zoomBtns) {
+        btn.removeEventListener("click", onZoomClick);
+        btn.removeEventListener("mouseenter", onShotEnter);
+        btn.removeEventListener("mouseleave", onShotLeave);
+      }
+      for (const btn of nextBtns) {
+        btn.removeEventListener("click", onNext);
+        btn.removeEventListener("mouseenter", onNextEnter);
+        btn.removeEventListener("mouseleave", onShotLeave);
       }
       homeBtn?.removeEventListener("click", onHome);
-      nextBtn?.removeEventListener("click", onNext);
-      blindBtn?.removeEventListener("click", onBlind);
-      dlBtn?.removeEventListener("click", onDownload);
+      primaryBtn?.removeEventListener("click", onPrimary);
+      zoomClose?.removeEventListener("click", closeZoom);
+      zoomPrev?.removeEventListener("click", onZoomPrev);
+      zoomNext?.removeEventListener("click", onZoomNext);
+      progressEl?.removeEventListener("click", onProgressClick);
+      viewEl?.removeEventListener("wheel", onWheel);
+      viewEl?.removeEventListener("pointerdown", onPointerDown);
+      window.removeEventListener("pointermove", onPointerMove);
+      window.removeEventListener("pointerup", endDrag);
+      window.removeEventListener("pointercancel", endDrag);
+      window.removeEventListener("keydown", onKeyDown);
     },
   };
 }
